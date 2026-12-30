@@ -1,0 +1,295 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        (request.auth.token.email is string && request.auth.token.email.lower() == 'imrankhanp@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidUrlOrEmpty(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' ||
+        val.matches('^https://.*') ||
+        val.matches('^http://.*') ||
+        val.matches('^/src/assets/.*') ||
+        val.matches('^/assets/.*') ||
+        val.matches('^media:[a-zA-Z0-9_-]{1,128}$')
+      );
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (
+        val.size() == 0 || val[0] is string
+      );
+    }
+
+    function isValidItineraryList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (
+        val.size() == 0 || (
+          val[0] is map &&
+          val[0].keys().hasAll(['day', 'title', 'description']) &&
+          val[0].keys().hasOnly(['day', 'title', 'description']) &&
+          val[0].day is number &&
+          val[0].title is string &&
+          val[0].description is string
+        )
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPackage(data) {
+      return data.keys().hasAll([
+          'title', 'slug', 'destination', 'region', 'duration', 'days', 'nights',
+          'price', 'imageUrl', 'shortDescription', 'highlights', 'inclusions',
+          'exclusions', 'itinerary', 'featured', 'bestTime', 'groupSize',
+          'active', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'slug', 'destination', 'region', 'duration', 'days', 'nights',
+          'price', 'originalPrice', 'imageUrl', 'shortDescription', 'highlights',
+          'inclusions', 'exclusions', 'itinerary', 'featured', 'bestTime',
+          'groupSize', 'active', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.title, 3, 120)
+        && isBoundedString(data.slug, 2, 120)
+        && data.slug.matches('^[a-z0-9-]+$')
+        && isBoundedString(data.destination, 2, 100)
+        && data.region in ['North India', 'South India', 'West India', 'East India', 'Heritage', 'Beach', 'Hills']
+        && isBoundedString(data.duration, 2, 40)
+        && data.days is number && data.days >= 1 && data.days <= 30
+        && data.nights is number && data.nights >= 0 && data.nights <= 30
+        && data.price is number && data.price >= 500 && data.price <= 1000000
+        && (!('originalPrice' in data) || (data.originalPrice is number && data.originalPrice >= 0 && data.originalPrice <= 1500000))
+        && isValidUrlOrEmpty(data.imageUrl, 500)
+        && isBoundedString(data.shortDescription, 10, 280)
+        && isValidStringList(data.highlights, 10)
+        && isValidStringList(data.inclusions, 15)
+        && isValidStringList(data.exclusions, 15)
+        && isValidItineraryList(data.itinerary, 15)
+        && data.featured is bool
+        && isBoundedString(data.bestTime, 0, 80)
+        && isBoundedString(data.groupSize, 0, 60)
+        && data.active is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'customerName', 'phone', 'email', 'travelDate', 'travelers',
+          'packageId', 'packageTitle', 'message', 'status', 'adminNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'customerName', 'phone', 'email', 'travelDate', 'travelers',
+          'packageId', 'packageTitle', 'message', 'status', 'adminNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.customerName, 2, 100)
+        && isBoundedString(data.phone, 7, 25)
+        && data.phone.matches('^[0-9+()\\-\\s]{7,25}$')
+        && data.email is string && data.email.size() <= 120
+        && (data.email == '' || data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'))
+        && isBoundedString(data.travelDate, 8, 20)
+        && data.travelers is number && data.travelers >= 1 && data.travelers <= 50
+        && isBoundedString(data.packageId, 0, 128)
+        && isBoundedString(data.packageTitle, 0, 140)
+        && isBoundedString(data.message, 0, 1200)
+        && data.status in ['new', 'contacted', 'confirmed', 'cancelled']
+        && isBoundedString(data.adminNotes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'brandName', 'tagline', 'logoUrl', 'heroTitle', 'heroSubtitle',
+          'heroImageUrl', 'heroCtaText', 'theme', 'layout', 'contact',
+          'about', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandName', 'tagline', 'logoUrl', 'heroTitle', 'heroSubtitle',
+          'heroImageUrl', 'aboutImageUrl', 'heroCtaText', 'galleryEnabled', 'galleryItems',
+          'theme', 'layout', 'contact', 'about', 'updatedAt'
+        ])
+        && isBoundedString(data.brandName, 1, 80)
+        && isBoundedString(data.tagline, 0, 200)
+        && isBoundedString(data.logoUrl, 0, 500)
+        && isBoundedString(data.heroTitle, 1, 160)
+        && isBoundedString(data.heroSubtitle, 0, 400)
+        && isBoundedString(data.heroImageUrl, 0, 500)
+        && (!('aboutImageUrl' in data) || isBoundedString(data.aboutImageUrl, 0, 500))
+        && isBoundedString(data.heroCtaText, 0, 60)
+        && (!('galleryEnabled' in data) || data.galleryEnabled is bool)
+        && (!('galleryItems' in data) || (data.galleryItems is list && data.galleryItems.size() <= 25))
+        && data.theme is map && data.theme.size() <= 12
+        && data.layout is map && data.layout.size() <= 6
+        && data.contact is map && data.contact.size() <= 10
+        && data.about is map && data.about.size() <= 10
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['email', 'addedAt'])
+        && data.keys().hasOnly(['email', 'addedAt'])
+        && isBoundedString(data.email, 5, 120)
+        && data.addedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['name', 'dataUrl', 'sizeKB', 'createdAt'])
+        && data.keys().hasOnly(['name', 'dataUrl', 'sizeKB', 'createdAt'])
+        && isBoundedString(data.name, 1, 80)
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 350000
+        && data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+        && data.sizeKB is number && data.sizeKB >= 1 && data.sizeKB <= 400
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /packages ---
+    match /packages/{packageId} {
+      // Public catalog read (active packages for everyone; admins see all)
+      allow get: if isValidId(packageId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+
+      // Admin-only writes (static checks run before DB lookup)
+      allow create: if isSignedIn()
+        && isValidId(packageId)
+        && isValidPackage(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidPackage(incoming())
+        && isSignedIn()
+        && isValidId(packageId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slug', 'destination', 'region', 'duration', 'days', 'nights',
+          'price', 'originalPrice', 'imageUrl', 'shortDescription', 'highlights',
+          'inclusions', 'exclusions', 'itinerary', 'featured', 'bestTime',
+          'groupSize', 'active', 'sortOrder', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(packageId) && isAdmin();
+    }
+
+    // --- Collection: /bookings (Customer PII isolated to verified admins) ---
+    match /bookings/{bookingId} {
+      allow get: if isAdmin() && isValidId(bookingId);
+      allow list: if isAdmin();
+
+      // Public booking/enquiry creation with strict initial state
+      allow create: if isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().status == 'new'
+        && incoming().adminNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Admin-only status & notes management
+      allow update: if isValidBooking(incoming())
+        && isSignedIn()
+        && isValidId(bookingId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(bookingId) && isAdmin();
+    }
+
+    // --- Collection: /siteSettings ---
+    match /siteSettings/{settingId} {
+      allow get: if settingId == 'main';
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && settingId == 'main'
+        && incoming().updatedAt == request.time
+        && isValidSiteSettings(incoming())
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && settingId == 'main'
+        && incoming().updatedAt == request.time
+        && isValidSiteSettings(incoming())
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /admins ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isValidAdminMember(incoming())
+        && incoming().addedAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(uid) && uid != request.auth.uid && isAdmin();
+    }
+
+    // --- Collection: /media (Public compressed brand images, admin-only writes) ---
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if resource.data.sizeKB <= 400;
+
+      allow create: if isSignedIn()
+        && isValidId(mediaId)
+        && isValidMediaAsset(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(mediaId) && isAdmin();
+    }
+  }
+}

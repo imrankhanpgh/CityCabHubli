@@ -1,0 +1,6 @@
+{
+  "name": "City Cab Hubballi",
+  "description": "Hubballi cab pickups and outstation travel packages to all over India with WhatsApp enquiry (+91-7829667820) and live admin customization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

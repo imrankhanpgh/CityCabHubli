@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "TravelPackage": {
+      "title": "TravelPackage",
+      "description": "A curated travel tour or outstation cab route from Hubballi offered by City Cab.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-z0-9-]+$" },
+        "destination": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "region": {
+          "type": "string",
+          "enum": ["North India", "South India", "West India", "East India", "Heritage", "Beach", "Hills"]
+        },
+        "duration": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "days": { "type": "number" },
+        "nights": { "type": "number" },
+        "price": { "type": "number" },
+        "originalPrice": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "shortDescription": { "type": "string", "minLength": 10, "maxLength": 280 },
+        "highlights": { "type": "array" },
+        "inclusions": { "type": "array" },
+        "exclusions": { "type": "array" },
+        "itinerary": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "bestTime": { "type": "string", "maxLength": 80 },
+        "groupSize": { "type": "string", "maxLength": 60 },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "slug",
+        "destination",
+        "region",
+        "duration",
+        "days",
+        "nights",
+        "price",
+        "imageUrl",
+        "shortDescription",
+        "highlights",
+        "inclusions",
+        "exclusions",
+        "itinerary",
+        "featured",
+        "bestTime",
+        "groupSize",
+        "active",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookingEnquiry": {
+      "title": "BookingEnquiry",
+      "description": "A customer booking or travel enquiry submission containing PII restricted to admins.",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 25, "pattern": "^[0-9+()\\-\\s]{7,25}$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "travelDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "travelers": { "type": "number" },
+        "packageId": { "type": "string", "maxLength": 128 },
+        "packageTitle": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 1200 },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "confirmed", "cancelled"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerName",
+        "phone",
+        "email",
+        "travelDate",
+        "travelers",
+        "packageId",
+        "packageTitle",
+        "message",
+        "status",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global customizable branding, theme colors, typography, layout ordering, contact info, and about copy.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "tagline": { "type": "string", "maxLength": 140 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "heroTitle": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "heroSubtitle": { "type": "string", "maxLength": 320 },
+        "heroImageUrl": { "type": "string", "maxLength": 500 },
+        "aboutImageUrl": { "type": "string", "maxLength": 500 },
+        "heroCtaText": { "type": "string", "maxLength": 40 },
+        "galleryEnabled": { "type": "boolean" },
+        "galleryItems": { "type": "array", "maxItems": 25 },
+        "theme": { "type": "object" },
+        "layout": { "type": "object" },
+        "contact": { "type": "object" },
+        "about": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandName",
+        "tagline",
+        "logoUrl",
+        "heroTitle",
+        "heroSubtitle",
+        "heroImageUrl",
+        "heroCtaText",
+        "theme",
+        "layout",
+        "contact",
+        "about",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized admin account entry controlling dashboard access.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "addedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Compressed image uploaded locally by the admin for logo, hero, or about slots.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "dataUrl": { "type": "string", "maxLength": 350000 },
+        "sizeKB": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "dataUrl", "sizeKB", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/TravelPackage" },
+      "description": "Publicly readable catalog of tour packages managed by admins."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BookingEnquiry" },
+      "description": "Public-submit, admin-only-read booking and trip enquiries with customer PII."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Live theme, typography, branding, layout, and agency contact settings."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Allowlist of additional administrator UIDs."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Publicly readable gallery of lightweight compressed images uploaded by admins."
+    }
+  }
+}
